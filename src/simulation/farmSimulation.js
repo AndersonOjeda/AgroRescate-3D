@@ -24,7 +24,7 @@ import {
 
 import { advancePests, resetPests, getPestAction } from './pests.js';
 import { fertilizerAdvice, advanceFertilizer } from './fertilizer.js';
-import { WORK_START, isBedtime } from '../gameplay/workSchedule.js';
+import { WORK_START, WORK_END, isBedtime } from '../gameplay/workSchedule.js';
 
 let activeSimulationInstance = null;
 
@@ -88,6 +88,9 @@ export class FarmSimulation {
     this.maxFarmerEnergy = 100;
     this.selectedSeedId = SEED_VARIETIES.NATIVE_COMMUNITY.id;
     this.ownSeedInventory = 0;
+    // Inventario de semillas compradas en la tienda
+    this.nativeSeedInventory = 0;
+    this.commercialSeedInventory = 0;
     this.compostBagsInventory = canonicalMode === SIMULATION_MODES.ECOLOGICAL ? 2 : 0;
     this.fertilizerStock = { compost: 2, nutrients: 2 };
     this.cropResidues = 2;
@@ -264,12 +267,31 @@ export class FarmSimulation {
       if (this.ownSeedInventory <= 0) {
         return {
           success: false,
-          message: 'No tienes semillas de semillero propio disponibles en inventario.'
+          message: 'No tienes semillas de semillero propio. Cosecha con salud >80% para obtenerlas.'
         };
       }
       this.ownSeedInventory -= 1;
       seedCost = 0;
+    } else if (chosenSeed.id === SEED_VARIETIES.NATIVE_COMMUNITY.id) {
+      if (this.nativeSeedInventory <= 0) {
+        return {
+          success: false,
+          message: '🌱 No tienes semillas criollas en inventario. Ve al Centro de Acopio y cómpralas primero.'
+        };
+      }
+      this.nativeSeedInventory -= 1;
+      seedCost = 0; // ya se pagó al comprar
+    } else if (chosenSeed.id === SEED_VARIETIES.COMMERCIAL_CERTIFIED.id) {
+      if (this.commercialSeedInventory <= 0) {
+        return {
+          success: false,
+          message: '🏷️ No tienes semillas comerciales en inventario. Ve al Centro de Acopio y cómpralas primero.'
+        };
+      }
+      this.commercialSeedInventory -= 1;
+      seedCost = 0; // ya se pagó al comprar
     } else {
+      // Variedad desconocida: cobrar directamente como fallback
       if (this.budget < seedCost) {
         return {
           success: false,
@@ -332,25 +354,35 @@ export class FarmSimulation {
   }
 
   /**
-   * El campesino descansa en su casa humilde (agua de panela y reposo).
+   * El campesino descansa en su casa humilde (agua de panela, siesta o dormir).
    */
   getRestAvailability() {
-    const raining = ['rain', 'storm', 'flood'].includes(this.currentWeather?.id);
-    return { canRest: ((this.timeOfDay >= 0.5 && this.timeOfDay < 0.75) || raining) && this.lastSiestaDay !== this.day,
-      canSleep: isBedtime(this.timeOfDay),
-      restLabel: raining ? '☕ Refugiarse de la lluvia y descansar' : '☕ Comida o siesta · una vez por tarde',
-      restReason: this.lastSiestaDay === this.day ? 'Ya usaste la pausa de descanso de hoy.' : 'Una pausa diaria: durante la tarde o cuando llueve.',
-      sleepReason: 'La jornada termina a las 18:00. Descansa hasta las 07:00.' };
+    const isDayActive = this.timeOfDay < WORK_END;
+    return {
+      canRest: this.lastSiestaDay !== this.day && isDayActive,
+      canSleep: true,
+      restLabel: this.lastSiestaDay === this.day
+        ? '☕ Comida o siesta (Ya tomada hoy)'
+        : '☕ Comida o siesta · Pasa a la tarde (1 vez/día)',
+      restReason: this.lastSiestaDay === this.day
+        ? 'Ya tomaste tu comida o siesta de hoy. Solo se puede hacer una vez por día.'
+        : 'Toma una pausa para almorzar o reposar: recupera energía al 100% y avanza a la tarde.',
+      sleepReason: 'Descansar en la cama campesina y avanzar al siguiente día (07:00).'
+    };
   }
 
   restAtFarmerHouse({ sleep = false } = {}) {
     const availability = this.getRestAvailability();
-    if (!(sleep ? availability.canSleep : availability.canRest)) return { success: false, message: sleep ? availability.sleepReason : availability.restReason };
+    if (!(sleep ? availability.canSleep : availability.canRest)) {
+      return { success: false, message: sleep ? availability.sleepReason : availability.restReason };
+    }
+    const previousDay = this.day;
     if (sleep) {
       this.advanceDay();
       this.timeOfDay = WORK_START;
     } else {
       this.lastSiestaDay = this.day;
+      this.timeOfDay = Math.max(this.timeOfDay, 0.58);
     }
     this.farmerEnergy = this.maxFarmerEnergy;
     const quotes = [
@@ -361,12 +393,17 @@ export class FarmSimulation {
       '«Quien cuida el agua en la quebrada, asegura el pan de la madrugada.»'
     ];
     const quote = quotes[Math.floor(Math.random() * quotes.length)];
-    const msg = `Descanso reparador con agua de panela en la casa. Energía 100%. ${quote}`;
-    this._recordEvent(`Día ${this.day}: Descanso en casa campesina`);
+    const msg = sleep
+      ? `Descanso profundo en la casa campesina. Ha comenzado el Día ${this.day}. Energía 100%. ${quote}`
+      : `Comida campesina y siesta reparadora. Son las 14:00 (Tarde). Energía 100%. ${quote}`;
+    this._recordEvent(`Día ${this.day}: ${sleep ? 'Dormir y avanzar de día' : 'Comida/siesta de la tarde'}`);
     return {
       success: true,
       message: msg,
       slept: sleep,
+      previousDay,
+      newDay: this.day,
+      timeOfDay: this.timeOfDay,
       quote,
       farmerEnergy: this.farmerEnergy,
       restAvailability: this.getRestAvailability(),
@@ -1172,7 +1209,12 @@ export class FarmSimulation {
     const activeCfg = this._getPlotModeConfig(activePlot);
     const availableActions = {
       canPrepare: !activePlot.isPlanted && !activePlot.isPrepared,
-      canPlant: !activePlot.isPlanted && this.budget >= activeCfg.seedCost && (!this.requirePreparation || activePlot.isPrepared),
+      canPlant: !activePlot.isPlanted && (!this.requirePreparation || activePlot.isPrepared) && (() => {
+        if (this.selectedSeedId === SEED_VARIETIES.OWN_HARVEST.id) return this.ownSeedInventory > 0;
+        if (this.selectedSeedId === SEED_VARIETIES.NATIVE_COMMUNITY.id) return this.nativeSeedInventory > 0;
+        if (this.selectedSeedId === SEED_VARIETIES.COMMERCIAL_CERTIFIED.id) return this.commercialSeedInventory > 0;
+        return false;
+      })(),
       canIrrigate:
         this.waterReserve >= activeCfg.waterPerIrrigation &&
         (this.budget >= activeCfg.irrigationCost ||
@@ -1226,6 +1268,8 @@ export class FarmSimulation {
       restAvailability: this.getRestAvailability(),
       selectedSeedId: this.selectedSeedId,
       ownSeedInventory: this.ownSeedInventory,
+      nativeSeedInventory: this.nativeSeedInventory,
+      commercialSeedInventory: this.commercialSeedInventory,
       compostBagsInventory: this.rowMode ? this.fertilizerStock.compost : this.compostBagsInventory,
       fertilizerStock: { ...this.fertilizerStock },
       cropResidues: this.cropResidues,
@@ -1303,6 +1347,46 @@ export class FarmSimulation {
     this.economy.compostExpenses += cost;
     this.fertilizerStock[kind]++;
     return { success: true, message: `Compraste una dosis de ${kind === 'compost' ? 'compost maduro' : 'nutrientes medidos'}.`, state: this.getState() };
+  }
+
+  /**
+   * Compra semillas en el Centro de Acopio y las agrega al inventario del campesino.
+   * @param {'native_community' | 'commercial_certified'} seedId
+   * @param {number} [qty=1] Cantidad de paquetes a comprar
+   */
+  buySeeds(seedId, qty = 1) {
+    const amount = Math.max(1, Math.round(Number(qty) || 1));
+    const seed = Object.values(SEED_VARIETIES).find(v => v.id === seedId);
+    if (!seed) {
+      return { success: false, message: 'Variedad de semilla no reconocida.' };
+    }
+    if (seed.id === SEED_VARIETIES.OWN_HARVEST.id) {
+      return { success: false, message: 'Las semillas propias se obtienen al cosechar con alta calidad, no se compran.' };
+    }
+
+    const totalCost = seed.cost * amount;
+    if (this.budget < totalCost) {
+      return {
+        success: false,
+        message: `Fondos insuficientes. Necesitas ${formatCOP(totalCost, { withCurrency: true })} para ${amount} paquete(s) de ${seed.shortName}.`
+      };
+    }
+
+    this.budget -= totalCost;
+    this.economy.seedExpenses += totalCost;
+
+    if (seed.id === SEED_VARIETIES.NATIVE_COMMUNITY.id) {
+      this.nativeSeedInventory += amount;
+    } else if (seed.id === SEED_VARIETIES.COMMERCIAL_CERTIFIED.id) {
+      this.commercialSeedInventory += amount;
+    }
+
+    // Seleccionar automáticamente la semilla comprada
+    this.selectedSeedId = seed.id;
+
+    const msg = `Compraste ${amount} paquete(s) de ${seed.shortName} por ${formatCOP(totalCost, { withCurrency: true })}.`;
+    this._recordEvent(`Día ${this.day}: ${msg}`);
+    return { success: true, message: msg, state: this.getState() };
   }
 
   useComposter() {

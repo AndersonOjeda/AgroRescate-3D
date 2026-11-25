@@ -168,10 +168,10 @@ describe('Controles Táctiles Móviles y PlayerController.setTouchMove', () => {
     controls.setInteractable(null);
     expect(controls.btnInteractEl.classList.contains('ready')).toBe(false);
 
-    // Botón rápido de sprint y caja física
+    // Botón rápido de sprint y cámara
     controls.btnSprintEl.click();
     expect(setTouchSprint).toHaveBeenCalledWith(true);
-    controls.btnCrateEl.click();
-    expect(onDropCrate).toHaveBeenCalledTimes(1);
+    controls.btnCamEl.click();
+    expect(toggleCameraMode).toHaveBeenCalledTimes(1);
   });
 });

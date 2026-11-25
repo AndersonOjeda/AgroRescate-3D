@@ -74,7 +74,6 @@
           <div class="instruction-item"><kbd>C</kbd><span>3ra Persona / Órbita</span></div>
           <div class="instruction-item"><kbd>Shift</kbd><span>Correr</span></div>
           <div class="instruction-item"><kbd>R</kbd><span>Lluvia / Clima</span></div>
-          <div class="instruction-item"><kbd>F</kbd><span>Tirar Caja Física</span></div>
           <div class="instruction-item"><kbd>🐔 Rudy</kbd><span>Consejos automáticos · botón Rudy para consultas</span></div>
           <div class="instruction-item instruction-item-wide"><kbd>📱 Táctil</kbd><span>Joystick izquierdo + deslizar cámara + botón ✋</span></div>
         </div>
@@ -314,9 +313,6 @@
         <button id="btn-toggle-sound" class="hud-btn" title="Activar/Silenciar Audio">
           <span id="sound-icon">🔊</span> Audio
         </button>
-        <button id="btn-spawn-crate" class="hud-btn" title="Demostrar Físicas de Cannon-es">
-          📦 Caída Física
-        </button>
         <button id="btn-demo-fast" class="hud-btn" title="Modo Demostración Rápida (Avanza días hasta maduración)">
           ⚡ Demo Ciclo
         </button>
@@ -387,7 +383,6 @@
           <div class="instruction-item"><kbd>C</kbd><span>3ra Persona / Órbita</span></div>
           <div class="instruction-item"><kbd>Shift</kbd><span>Correr</span></div>
           <div class="instruction-item"><kbd>R</kbd><span>Lluvia / Clima</span></div>
-          <div class="instruction-item"><kbd>F</kbd><span>Tirar Caja Física</span></div>
           <div class="instruction-item"><kbd>H</kbd><span>Abrir Ayuda</span></div>
           <div class="instruction-item"><kbd>ESC</kbd><span>Pausar / Liberar Cursor</span></div>
           <div class="instruction-item instruction-item-wide"><kbd>📱 Móvil</kbd><span>Joystick izquierdo, arrastra pantalla para rotar y pulsa ✋ para interactuar</span></div>
@@ -513,11 +508,12 @@
             <div><strong>⚡ Energía campesina:</strong> <span id="house-energy-val">100%</span></div>
             <div><strong>📅 Día en curso:</strong> <span id="house-day-val">Día 1</span></div>
             <div><strong>💰 Saldo familiar:</strong> <span id="house-budget-val">$55.000 COP</span></div>
+            <div style="margin-top:4px"><span id="house-seed-inv" style="font-size:0.8rem">🌱 Semillas: —</span></div>
           </div>
         </div>
         <div class="results-actions">
-          <button id="btn-house-rest" type="button" class="hud-btn">☕ Comida o siesta · una vez por tarde</button>
-          <button id="btn-house-sleep" type="button" class="btn-primary">🌙 Descansar y Avanzar al Siguiente Día</button>
+          <button id="btn-house-rest" type="button" class="hud-btn">☕ Comida o siesta · Una vez al día</button>
+          <button id="btn-house-sleep" type="button" class="btn-primary">🌙 Dormir y Avanzar al Siguiente Día</button>
           <button id="btn-house-continue" type="button" class="hud-btn">Salir al Corredor</button>
         </div>
       </div>

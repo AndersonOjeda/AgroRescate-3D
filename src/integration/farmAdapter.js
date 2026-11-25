@@ -231,6 +231,9 @@ export class FarmAdapter {
   useComposter() { return this._run('useComposter', 'compostProduction'); }
   buyFertilizer(kind) { return this._run('buyFertilizer', 'fertilizerPurchased', kind); }
 
+  /** Compra semillas en el centro de acopio y las agrega al inventario */
+  buySeeds(seedId, qty = 1) { return this._run('buySeeds', 'seedsPurchased', seedId, qty); }
+
   /** Descansa en la casa campesina y recupera energía */
   async restAtFarmerHouse(options) {
     const result = await this._run('restAtFarmerHouse', 'farmerRested', options);

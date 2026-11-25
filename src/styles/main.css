@@ -1576,6 +1576,53 @@ body.is-touch-device .crosshair {
   font-size: 0.75rem;
 }
 
+/* Inventario y botones de compra de semillas */
+.store-inventory-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin: 4px 0 6px;
+  gap: 6px;
+}
+
+.store-inv-label strong {
+  color: #a7f3d0;
+  font-weight: 700;
+}
+
+.store-selected-badge {
+  background: #10b981;
+  color: #fff;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.store-buy-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.store-buy-row .hud-btn {
+  flex: 1 1 auto;
+  min-width: 110px;
+  font-size: 0.72rem;
+  padding: 4px 8px;
+}
+
+.store-seed-disabled {
+  opacity: 0.55;
+}
+
+.store-seed-disabled .store-inv-label {
+  color: var(--text-muted);
+}
+
 .harvest-summary-tile {
   background: rgba(30, 41, 59, 0.7);
   border-radius: 8px;
@@ -1775,6 +1822,31 @@ body.is-touch-device .crosshair {
   transform: scale(1.03);
   transition-delay: 0ms;
   transition-duration: 240ms;
+}
+.rest-eyes-day-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(16, 185, 129, 0.22);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  border-radius: 999px;
+  padding: 6px 20px;
+  margin-bottom: 6px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #fef08a;
+  letter-spacing: 0.5px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  transition: all 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.rest-eyes-day-badge.rest-day-counted {
+  background: rgba(245, 158, 11, 0.28);
+  border-color: rgba(251, 191, 36, 0.7);
+  color: #ffffff;
+  transform: scale(1.06);
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.45);
 }
 .rest-eyes-icon {
   font-size: 2.3rem;

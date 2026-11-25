@@ -127,16 +127,8 @@ export class TouchControls {
     btnCam.textContent = '🎥';
     btnCam.title = 'Cambiar cámara';
 
-    const btnCrate = d.createElement('button');
-    btnCrate.id = 'mobile-btn-crate';
-    btnCrate.type = 'button';
-    btnCrate.className = 'mobile-action-mini';
-    btnCrate.textContent = '📦';
-    btnCrate.title = 'Soltar caja física';
-
     quickRow.appendChild(btnSprint);
     quickRow.appendChild(btnCam);
-    quickRow.appendChild(btnCrate);
 
     const btnInteract = d.createElement('button');
     btnInteract.id = 'mobile-btn-interact';
@@ -168,7 +160,7 @@ export class TouchControls {
     this.joyKnobEl = joyKnob;
     this.btnSprintEl = btnSprint;
     this.btnCamEl = btnCam;
-    this.btnCrateEl = btnCrate;
+    this.btnCrateEl = null;
     this.btnInteractEl = btnInteract;
     this.interactLabelEl = interactLabel;
   }
@@ -325,11 +317,13 @@ export class TouchControls {
       }
     });
 
-    bindTap(this.btnCrateEl, () => {
-      if (this.onDropCrate) {
-        this.onDropCrate();
-      }
-    });
+    if (this.btnCrateEl) {
+      bindTap(this.btnCrateEl, () => {
+        if (this.onDropCrate) {
+          this.onDropCrate();
+        }
+      });
+    }
   }
 
   /**

@@ -30,6 +30,7 @@ import { organizeGameUI } from './ui/compactLayout.js';
 import { CropPlot } from './world/cropPlot.js';
 import { findTrampledPlant } from './gameplay/trampling.js';
 import { WORK_START, WORK_END, isBedtime } from './gameplay/workSchedule.js';
+import { withRestTransition } from './ui/restTransition.js';
 
 /**
  * Punto de Entrada Principal de AgroRescate 3D
@@ -85,11 +86,6 @@ async function bootstrap() {
     onToggleCamera: () => {
       const mode = player.toggleCameraMode();
       hud.showToast(mode === 'orbit' ? '🎥 Cámara orbital libre' : '🧑‍🌾 Cámara en tercera persona', 'info', 1800);
-    },
-    onDropCrate: () => {
-      audioSystem.playClick();
-      physicsWorld.dropDemoCrate(player.getPosition());
-      hud.showToast('📦 Caja física arrojada', 'info', 1800);
     }
   });
   hud.onPromptTap = () => interactionSystem.triggerInteraction();
@@ -853,6 +849,17 @@ async function bootstrap() {
               interactionSystem.stopHold(true);
               return;
             }
+            // Verificar inventario de semillas antes de iniciar la animación
+            const selSeed = currentState.selectedSeedId;
+            const hasSeeds =
+              (selSeed === 'native_community' && (currentState.nativeSeedInventory || 0) > 0) ||
+              (selSeed === 'commercial_certified' && (currentState.commercialSeedInventory || 0) > 0) ||
+              (selSeed === 'own_harvest' && (currentState.ownSeedInventory || 0) > 0);
+            if (!hasSeeds) {
+              hud.showToast('🌱 Sin semillas en inventario. Ve al Centro de Acopio y cómpralas primero.', 'warning', 4500);
+              interactionSystem.stopHold(true);
+              return;
+            }
             player.playActionAnimation('plant', info.holdDuration);
           } else if (info.mode === 'harvest' || info.mode === 'clean') {
             if (currentState.farmerEnergy < info.energyCost) {
@@ -988,7 +995,6 @@ async function bootstrap() {
     actionText: 'Presiona E para abrir Tienda de Semillas y Centro de Acopio',
     onInteract: () => {
       audioSystem.playClick();
-      physicsWorld.dropDemoCrate(player.getPosition());
       modals.openWarehouseStore();
     }
   });
@@ -1415,9 +1421,15 @@ async function bootstrap() {
       if (inMenu || player._isAnyModalOpen() || naturalDayAdvanceInFlight || advanceDayPending || modals.isPaused) return;
       naturalDayAdvanceInFlight = true;
       try {
-        const res = await farmAdapter.advanceDay();
-        if (res?.success && !player._isAnyModalOpen()) {
-          hud.showToast(`🌅 Nuevo amanecer: ${res.message}`, 'info', 3500);
+        const currentDay = farmAdapter.simulation.day;
+        await withRestTransition(async () => {
+          const res = await farmAdapter.advanceDay();
+          skySystem.setTimeOfDay(WORK_START);
+          farmAdapter.simulation.timeOfDay = WORK_START;
+          return { success: true, result: res, slept: true, previousDay: currentDay, newDay: farmAdapter.simulation.day };
+        }, true, document, { currentDay });
+        if (!player._isAnyModalOpen()) {
+          hud.showToast(`🌅 Amanecer en la finca: Comenzó el Día ${farmAdapter.simulation.day}`, 'info', 3500);
         }
       } finally {
         naturalDayAdvanceInFlight = false;
@@ -1425,16 +1437,28 @@ async function bootstrap() {
     }
   });
 
-  // Botón del HUD para Avanzar Día (sin atajo de Espacio para dejar al jugador a merced del tiempo y clima)
+  // Botón del HUD para Avanzar Día (con transición y conteo visual del nuevo día)
   const triggerAdvanceDay = async () => {
     if (advanceDayPending || modals.isPaused || player._isAnyModalOpen()) return;
     advanceDayPending = true;
     try {
       audioSystem.playClick();
-      const res = await farmAdapter.advanceDay();
-      if (res.success) {
-        hud.showToast(res.message, 'info');
+      const currentDay = farmAdapter.simulation.day;
+      const res = await withRestTransition(async () => {
+        const result = await farmAdapter.advanceDay();
+        skySystem.setTimeOfDay(WORK_START);
+        farmAdapter.simulation.timeOfDay = WORK_START;
+        return { success: true, result, slept: true, previousDay: currentDay, newDay: farmAdapter.simulation.day };
+      }, true, document, { currentDay });
+
+      if (['storm', 'flood', 'frost', 'heatwave'].includes(res?.result?.state?.currentWeather?.id)) {
+        multimediaStation.presentDailyNews(res.result.state.currentWeather, farmAdapter.simulation.day);
       }
+      hud.showToast(`📅 Amanecer en la finca: Comenzó el Día ${farmAdapter.simulation.day}`, 'success');
+      audioSystem.playSuccess();
+    } catch (err) {
+      console.warn('Error al avanzar día:', err);
+      hud.showToast('No se pudo avanzar el día.', 'warning');
     } finally {
       advanceDayPending = false;
     }
@@ -1443,6 +1467,31 @@ async function bootstrap() {
   if (hud.btnAdvanceDay) {
     hud.btnAdvanceDay.addEventListener('click', triggerAdvanceDay);
   }
+
+  // Sincronizar ciclo día/tarde y descanso campesino
+  modals.onRestCompleted = async (result) => {
+    if (result?.success) {
+      if (result.slept) {
+        skySystem.setTimeOfDay(WORK_START);
+        farmAdapter.simulation.timeOfDay = WORK_START;
+      } else if (result.timeOfDay) {
+        skySystem.setTimeOfDay(result.timeOfDay);
+        farmAdapter.simulation.timeOfDay = result.timeOfDay;
+      }
+    }
+  };
+
+  farmAdapter.on('farmerRested', ({ result }) => {
+    if (result?.success) {
+      if (result.slept) {
+        skySystem.setTimeOfDay(WORK_START);
+        farmAdapter.simulation.timeOfDay = WORK_START;
+      } else if (result.timeOfDay) {
+        skySystem.setTimeOfDay(result.timeOfDay);
+        farmAdapter.simulation.timeOfDay = result.timeOfDay;
+      }
+    }
+  });
 
   // Botón Alternar Audio
   if (hud.btnToggleSound) {
@@ -1464,15 +1513,6 @@ async function bootstrap() {
     });
   }
 
-  // Botón Demostración de Físicas
-  if (hud.btnSpawnCrate) {
-    hud.btnSpawnCrate.addEventListener('click', () => {
-      audioSystem.playClick();
-      physicsWorld.dropDemoCrate(player.getPosition());
-      hud.showToast('📦 Demostración de Cannon-es: Nueva caja dinámica con gravedad y rebote', 'success', 2500);
-    });
-  }
-
   // Cámara dual (tecla C también funciona dentro de PlayerController)
   if (hud.btnToggleCam) {
     hud.btnToggleCam.addEventListener('click', () => {
@@ -1489,14 +1529,6 @@ async function bootstrap() {
   if (hud.btnToggleGui) {
     hud.btnToggleGui.addEventListener('click', () => debugGui.toggle && debugGui.toggle());
   }
-
-  // Atajos de teclado globales en partida (F caja física, R lluvia)
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyF') {
-      physicsWorld.dropDemoCrate(player.getPosition());
-      hud.showToast('📦 Caja física arrojada (Tecla F)', 'info', 1800);
-    }
-  });
 
   // Desbloquear audio y asegurar que suene /audio/bgm.mp3 tras cualquier interacción del jugador
   const ensureAudioOnGesture = () => {

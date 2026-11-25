@@ -35,6 +35,6 @@ describe('Rudy acompañante', () => {
   it('respeta el horario de descanso al aconsejar', () => {
     const sim = new FarmSimulation(); sim.farmerEnergy = 5; sim.timeOfDay = 0.1;
     const analysis = analyzeFarmWithRudyAI(sim.getState());
-    expect(analysis.priorities.find(p => p.label.includes('Energía crítica')).detail).toContain('se habilita');
+    expect(analysis.priorities.find(p => p.label.includes('Energía crítica')).detail).toContain('Casa Rural');
   });
 });

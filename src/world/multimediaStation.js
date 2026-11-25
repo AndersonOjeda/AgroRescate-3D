@@ -96,17 +96,18 @@ export class MultimediaStation {
   }
 
   _buildTeleportPortal() {
-    // Portal Neón de la Semana 9 (TorusGeometry con rotación continua)
+    // Portal Neón de la Semana 9 (TorusGeometry) - Desactivado/oculto visualmente a petición del usuario
     const portalGeo = new THREE.TorusGeometry(1.2, 0.12, 16, 48);
     const portalMat = new THREE.MeshBasicMaterial({
       color: 0x00ffff,
-      wireframe: true
+      wireframe: true,
+      visible: false
     });
     this.portalMesh = new THREE.Mesh(portalGeo, portalMat);
-    this.portalMesh.position.set(0, 1.8, -12); // Ubicado cerca del perímetro tecnológico
-    this.scene.add(this.portalMesh);
+    this.portalMesh.visible = false;
+    this.portalMesh.position.set(0, 1.8, -12);
 
-    // Caja delimitadora AABB invisible para el trigger de teletransporte
+    // Caja delimitadora AABB para pruebas o teletransporte lógico si se requiere
     this.portalBox = new THREE.Box3();
     this.portalBox.setFromCenterAndSize(
       this.portalMesh.position,
@@ -123,7 +124,7 @@ export class MultimediaStation {
     this.time += delta;
 
     // 1. Animación del Portal Neón (Semana 9)
-    if (this.portalMesh) {
+    if (this.portalMesh && this.portalMesh.visible) {
       this.portalMesh.rotation.z += 0.025;
       this.portalMesh.rotation.x = Math.sin(this.time * 2) * 0.1;
     }

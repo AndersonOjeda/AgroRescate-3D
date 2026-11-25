@@ -46,16 +46,19 @@ export class GameModalsController {
     buttons.forEach(button => { if (button) button.disabled = true; });
     try {
       await this.onRestStarted?.();
+      const stateBefore = await this.farmAdapter.getState();
+      const currentDay = stateBefore?.day || 1;
       const result = await withRestTransition(async () => {
         const restResult = await this.farmAdapter.restAtFarmerHouse({ sleep });
         if (!restResult.success) return restResult;
         if (sleep) await this.onSleepCompleted?.({ automatic });
+        await this.onRestCompleted?.(restResult);
         if (automatic) this.houseModal?.classList.add('hidden');
         else await this.openFarmerHouse();
         return restResult;
-      }, sleep);
+      }, sleep, document, { currentDay });
       this.hud?.showToast(
-        result?.success ? (sleep ? '07:00 · Nueva jornada. Descansaste y recuperaste tu energía.' : result.message) : result?.message || 'No se pudo completar el descanso.',
+        result?.success ? (sleep ? `07:00 · Amanecer campesino. Comenzó el Día ${result.newDay || (currentDay + 1)}.` : result.message) : result?.message || 'No se pudo completar el descanso.',
         result?.success ? 'success' : 'warning',
         5000
       );
@@ -474,46 +477,95 @@ export class GameModalsController {
 
     const seedsListEl = document.getElementById('store-seeds-list');
     if (seedsListEl) {
+      const nativeQty = state.nativeSeedInventory || 0;
+      const commercialQty = state.commercialSeedInventory || 0;
+      const ownQty = state.ownSeedInventory || 0;
+      const budget = state.budget || 0;
+
+      // Precios de las semillas
+      const nativeCost = 10000;
+      const commercialCost = 38000;
+
       seedsListEl.innerHTML = `
         <div class="store-seed-card ${state.selectedSeedId === 'native_community' ? 'selected' : ''}" data-seed="native_community">
           <div class="store-seed-header">
             <strong>🌱 Semilla Criolla Campesina</strong>
-            <span class="store-price">$10.000 COP</span>
+            <span class="store-price">$${nativeCost.toLocaleString('es-CO')} COP / paquete</span>
           </div>
           <p class="store-desc">Comprada a campesinos vecinos. Gran resistencia genética a sequía y plagas locales.</p>
-          <button type="button" class="btn-select-seed hud-btn" data-seed-btn="native_community">
-            ${state.selectedSeedId === 'native_community' ? '✓ Seleccionada' : 'Seleccionar'}
-          </button>
+          <div class="store-inventory-row">
+            <span class="store-inv-label">📦 En inventario: <strong>${nativeQty}</strong> paquete(s)</span>
+            ${state.selectedSeedId === 'native_community' ? '<span class="store-selected-badge">✓ Activa</span>' : ''}
+          </div>
+          <div class="store-buy-row">
+            <button type="button" class="hud-btn btn-buy-seed" data-seed-buy="native_community" data-qty="1" ${budget < nativeCost ? 'disabled' : ''}>
+              Comprar 1 — $${nativeCost.toLocaleString('es-CO')}
+            </button>
+            <button type="button" class="hud-btn btn-buy-seed" data-seed-buy="native_community" data-qty="3" ${budget < nativeCost * 3 ? 'disabled' : ''}>
+              Comprar 3 — $${(nativeCost * 3).toLocaleString('es-CO')}
+            </button>
+            ${nativeQty > 0 ? `<button type="button" class="hud-btn btn-select-seed" data-seed-btn="native_community">${state.selectedSeedId === 'native_community' ? '✓ Seleccionada' : 'Usar esta'}</button>` : ''}
+          </div>
         </div>
         <div class="store-seed-card ${state.selectedSeedId === 'commercial_certified' ? 'selected' : ''}" data-seed="commercial_certified">
           <div class="store-seed-header">
             <strong>🏷️ Semilla Comercial Certificada</strong>
-            <span class="store-price">$38.000 COP</span>
+            <span class="store-price">$${commercialCost.toLocaleString('es-CO')} COP / paquete</span>
           </div>
           <p class="store-desc">Distribuidora agropecuaria. Madura más rápido pero exige abundantes riegos y agroquímicos.</p>
-          <button type="button" class="btn-select-seed hud-btn" data-seed-btn="commercial_certified">
-            ${state.selectedSeedId === 'commercial_certified' ? '✓ Seleccionada' : 'Seleccionar'}
-          </button>
+          <div class="store-inventory-row">
+            <span class="store-inv-label">📦 En inventario: <strong>${commercialQty}</strong> paquete(s)</span>
+            ${state.selectedSeedId === 'commercial_certified' ? '<span class="store-selected-badge">✓ Activa</span>' : ''}
+          </div>
+          <div class="store-buy-row">
+            <button type="button" class="hud-btn btn-buy-seed" data-seed-buy="commercial_certified" data-qty="1" ${budget < commercialCost ? 'disabled' : ''}>
+              Comprar 1 — $${commercialCost.toLocaleString('es-CO')}
+            </button>
+            <button type="button" class="hud-btn btn-buy-seed" data-seed-buy="commercial_certified" data-qty="3" ${budget < commercialCost * 3 ? 'disabled' : ''}>
+              Comprar 3 — $${(commercialCost * 3).toLocaleString('es-CO')}
+            </button>
+            ${commercialQty > 0 ? `<button type="button" class="hud-btn btn-select-seed" data-seed-btn="commercial_certified">${state.selectedSeedId === 'commercial_certified' ? '✓ Seleccionada' : 'Usar esta'}</button>` : ''}
+          </div>
         </div>
-        <div class="store-seed-card ${state.selectedSeedId === 'own_harvest' ? 'selected' : ''}" data-seed="own_harvest">
+        <div class="store-seed-card ${state.selectedSeedId === 'own_harvest' ? 'selected' : ''} ${ownQty === 0 ? 'store-seed-disabled' : ''}" data-seed="own_harvest">
           <div class="store-seed-header">
             <strong>🌾 Semillero Propio Campesino</strong>
-            <span class="store-price">$0 COP (Disp: ${state.ownSeedInventory || 0})</span>
+            <span class="store-price">$0 COP — Obtenida de tu cosecha</span>
           </div>
-          <p class="store-desc">Reservada de tu mejor cosecha. Máxima soberanía alimentaria y costo cero.</p>
-          <button type="button" class="btn-select-seed hud-btn" data-seed-btn="own_harvest" ${state.ownSeedInventory <= 0 ? 'disabled' : ''}>
-            ${state.selectedSeedId === 'own_harvest' ? '✓ Seleccionada' : (state.ownSeedInventory > 0 ? 'Seleccionar' : 'Agotada')}
-          </button>
+          <p class="store-desc">Reservada de tu mejor cosecha (salud >80%). Máxima soberanía alimentaria y costo cero.</p>
+          <div class="store-inventory-row">
+            <span class="store-inv-label">📦 En inventario: <strong>${ownQty}</strong> unidad(es)</span>
+            ${state.selectedSeedId === 'own_harvest' ? '<span class="store-selected-badge">✓ Activa</span>' : ''}
+          </div>
+          <div class="store-buy-row">
+            <button type="button" class="hud-btn btn-select-seed" data-seed-btn="own_harvest" ${ownQty <= 0 ? 'disabled' : ''}>
+              ${state.selectedSeedId === 'own_harvest' ? '✓ Seleccionada' : (ownQty > 0 ? 'Usar esta' : 'Agotada — cosecha bien para obtenerla')}
+            </button>
+          </div>
         </div>
+        <p class="store-tip" style="grid-column:1/-1">💡 <strong>Recuerda:</strong> Debes comprar semillas aquí antes de poder sembrar. Cada paquete siembra un surco.</p>
       `;
 
-      seedsListEl.querySelectorAll('[data-seed-btn]').forEach(btn => {
+      // Botones de compra de semillas
+      seedsListEl.querySelectorAll('.btn-buy-seed').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const seedId = e.currentTarget.dataset.seedBuy;
+          const qty = parseInt(e.currentTarget.dataset.qty, 10) || 1;
+          const result = await this.farmAdapter.buySeeds(seedId, qty);
+          this.hud?.showToast(result.message, result.success ? 'success' : 'warning', 3500);
+          this.recordDecision(result.success ? `Compra de semilla: ${seedId} ×${qty}` : `Compra fallida: ${seedId}`);
+          await this.openWarehouseStore(); // Refrescar
+        });
+      });
+
+      // Botones de selección de semilla activa
+      seedsListEl.querySelectorAll('.btn-select-seed').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           const seedId = e.currentTarget.dataset.seedBtn;
           this.farmAdapter.setSelectedSeedVariety(seedId);
-          this.recordDecision(`Semilla seleccionada en almacén: ${seedId}`);
-          this.hud?.showToast(`Semilla activa: ${seedId}`, 'success', 2500);
-          this.openWarehouseStore();
+          this.recordDecision(`Semilla seleccionada: ${seedId}`);
+          this.hud?.showToast(`Semilla activa cambiada a: ${seedId}`, 'info', 2000);
+          await this.openWarehouseStore();
         });
       });
     }
@@ -553,6 +605,19 @@ export class GameModalsController {
     if (dayEl) dayEl.textContent = `Día ${state.day}`;
     if (budgetEl) budgetEl.textContent = formatCOP(state.budget, { withCurrency: true });
 
+    // Mostrar inventario de semillas en la casa
+    const seedInvEl = document.getElementById('house-seed-inv');
+    if (seedInvEl) {
+      const nQ = state.nativeSeedInventory || 0;
+      const cQ = state.commercialSeedInventory || 0;
+      const oQ = state.ownSeedInventory || 0;
+      const total = nQ + cQ + oQ;
+      seedInvEl.textContent = total > 0
+        ? `🌱 Semillas: Criollas ×${nQ} · Comercial ×${cQ} · Propias ×${oQ}`
+        : '🌱 Sin semillas — Ve al Centro de Acopio antes de sembrar';
+      seedInvEl.style.color = total > 0 ? '#a7f3d0' : '#fca5a5';
+    }
+
     const weatherEl = document.getElementById('house-weather');
     const summary = document.getElementById('house-crop-status');
     if (summary) summary.textContent = 'Tus cultivos siguen activos. Consulta sus barras y alertas en el tablero en vivo.';
@@ -567,6 +632,21 @@ export class GameModalsController {
         choresEl.appendChild(item);
       }
     }
+
+    const btnRest = document.getElementById('btn-house-rest');
+    const btnSleep = document.getElementById('btn-house-sleep');
+    if (btnRest) {
+      btnRest.disabled = !state.restAvailability?.canRest;
+      btnRest.title = state.restAvailability?.restReason || '';
+      btnRest.textContent = state.restAvailability?.canRest
+        ? '☕ Comida o siesta · Avanzar a la tarde'
+        : '☕ Comida o siesta (Ya usada hoy)';
+    }
+    if (btnSleep) {
+      btnSleep.disabled = !state.restAvailability?.canSleep;
+      btnSleep.title = state.restAvailability?.sleepReason || '';
+    }
+
     this.houseModal.classList.remove('hidden');
   }
 

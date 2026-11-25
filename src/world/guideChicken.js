@@ -6,14 +6,15 @@ export const GUIDE_STEPS = [
     id: 'welcome',
     badge: 'Bienvenida y Controles',
     title: '¡Kikirikí! Soy Rudy, tu gallina guía e IA agrícola',
-    body: 'Tu objetivo es aumentar el saldo inicial en $100.000 COP mediante las cosechas. Empieza por un surco: prepara su tierra manteniendo E y vuelve a mantener E para sembrar. Cada lote tiene cinco surcos independientes.',
+    body: 'Tu objetivo es aumentar el saldo inicial en $100.000 COP mediante las cosechas. Empieza comprando semillas en el Centro de Acopio, luego prepara un surco con E y siembra. Cada lote tiene cinco surcos independientes.',
     tips: [
       'Camina con W, A, S, D y mantén Shift para correr más rápido.',
       'Mueve el ratón para girar la cámara (click en el mapa para bloquear puntero, ESC para liberarlo).',
-      'Mantén E cerca de parcelas para trabajar con esfuerzo real (azadón, siembra, plagas y cosecha).'
+      '🌱 PRIMERO ve al Centro de Acopio y compra semillas. Sin semillas en inventario no podrás sembrar.',
+      'Luego mantén E cerca de parcelas para preparar la tierra y sembrar.'
     ],
     spokenText:
-      'Kikirikí. Bienvenido a AgroRescate 3D. Soy Rudy, tu gallina guía con asistente inteligente. Camina con W, A, S, D, corre con Shift, y mantén la tecla E en las parcelas y estaciones para trabajar la tierra.'
+      'Kikirikí. Bienvenido a AgroRescate 3D. Soy Rudy, tu gallina guía con asistente inteligente. Recuerda: primero ve al Centro de Acopio y compra semillas. Sin semillas en tu inventario no podrás sembrar.'
   },
   {
     id: 'plots',

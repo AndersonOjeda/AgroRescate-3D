@@ -128,7 +128,6 @@ export class HUD {
     this.btnToggleSound = d.getElementById('btn-toggle-sound');
     this.soundIcon = d.getElementById('sound-icon');
     this.btnToggleRain = d.getElementById('btn-toggle-rain');
-    this.btnSpawnCrate = d.getElementById('btn-spawn-crate');
     this.btnDemoFast = d.getElementById('btn-demo-fast');
     this.btnShowResults = d.getElementById('btn-show-results');
     this.btnPauseGame = d.getElementById('btn-pause-game');
@@ -1536,7 +1535,15 @@ export class HUD {
       refs.btnPrepare.style.display = canPrepare ? '' : 'none';
     }
     refs.btnPlant.disabled = !avail.canPlant;
-    refs.btnPlant.textContent = `🌱 Sembrar (${formatCOP(state.seedCost ?? 22000)})`;
+    // Mostrar inventario de semillas según la variedad seleccionada
+    const selSeed = state.selectedSeedId;
+    let seedInvQty = 0;
+    if (selSeed === 'native_community') seedInvQty = state.nativeSeedInventory || 0;
+    else if (selSeed === 'commercial_certified') seedInvQty = state.commercialSeedInventory || 0;
+    else if (selSeed === 'own_harvest') seedInvQty = state.ownSeedInventory || 0;
+    refs.btnPlant.textContent = seedInvQty > 0
+      ? `🌱 Sembrar (${seedInvQty} en bolsa)`
+      : `🌱 Sembrar (ir a tienda primero)`;
     refs.btnPlant.style.display = !activePlot.isPlanted ? '' : 'none';
 
     refs.btnIrrigate.disabled = !avail.canIrrigate;
