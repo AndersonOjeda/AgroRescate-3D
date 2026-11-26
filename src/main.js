@@ -1695,7 +1695,9 @@ async function bootstrap() {
                   hud.renderMission(missionManager.getSnapshot());
                 }
               }
-              if (stepRes.stoppedReason === 'empty_tank') {
+              if (stepRes.stoppedReason === 'insufficient_budget') {
+                stopContinuousPump('Riego detenido: presupuesto insuficiente.', 'warning');
+              } else if (stepRes.stoppedReason === 'empty_tank') {
                 stopContinuousPump('¡Tanque sin agua! Riego detenido automáticamente', 'warning');
               } else if (stepRes.stoppedReason === 'all_full') {
                 stopContinuousPump('💧 Parcelas al 100% de humedad — Riego detenido', 'success');
@@ -1719,7 +1721,9 @@ async function bootstrap() {
                 autoIoTMoistureGain += stepRes.moistureGain || 0;
                 autoIoTWaterUsedL += stepRes.waterUsedL || 0;
               }
-              if (stepRes.stoppedReason === 'empty_tank') {
+              if (stepRes.stoppedReason === 'insufficient_budget') {
+                stopAutoIoTIrrigation('Sensor IoT: riego detenido por falta de presupuesto.', 'warning');
+              } else if (stepRes.stoppedReason === 'empty_tank') {
                 stopAutoIoTIrrigation('⚠️ Alerta IoT: tanque sin agua, riego automático detenido', 'warning');
               } else if (stepRes.stoppedReason === 'target_reached' || stepRes.stoppedReason === 'all_full') {
                 stopAutoIoTIrrigation('📡 Sensor IoT: humedad óptima restablecida automáticamente', 'success');

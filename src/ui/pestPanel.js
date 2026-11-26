@@ -6,7 +6,7 @@ let lastDocument = null;
 export function updatePestPanel(state, doc = document) {
   const list = doc.getElementById('pest-status-list');
   if (!list || !state?.plots) return;
-  const signature = JSON.stringify([state.mode, state.day, state.farmerEnergy, state.restAvailability, state.currentWeather, state.activePlotId, state.plots, state.fertilizerStock, state.cropResidues, state.compostBatch]);
+  const signature = JSON.stringify([state.mode, state.day, state.budget, state.nativeSeedInventory, state.commercialSeedInventory, state.ownSeedInventory, state.farmerEnergy, state.restAvailability, state.currentWeather, state.activePlotId, state.plots, state.fertilizerStock, state.cropResidues, state.compostBatch]);
   if (lastDocument === doc && lastSignature === signature) return;
   lastDocument = doc;
   lastSignature = signature;

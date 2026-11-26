@@ -484,6 +484,8 @@ export class FarmSimulation {
         message: '¡Reserva de agua insuficiente en el tanque! Recarga agua para continuar.'
       };
     }
+    const cfg = plotId ? this._getPlotModeConfig(this.plots[plotId]) : this.modeConfig;
+    if (cfg.irrigationCost > 0 && this.budget < cfg.irrigationCost) return { canStart: false, reason: 'insufficient_budget', message: 'No alcanza el presupuesto para encender el riego.' };
     const needingWater = this._resolveIrrigationTargets(plotId).filter((p) => p.moisture < 100);
     if (needingWater.length === 0) {
       return {
@@ -567,6 +569,9 @@ export class FarmSimulation {
       ? 0
       : Math.max(0, Math.round(desiredMoisture * waterRatio));
 
+    const pendingCash = this._continuousCostWaterAcc + waterCostL * stepCfg.irrigationCost / stepCfg.waterPerIrrigation;
+    const cashCost = Math.floor(pendingCash);
+    if (this.budget < cashCost) return { success: false, applied: false, stoppedReason: 'insufficient_budget', message: 'Presupuesto insuficiente para continuar el riego.', moistureGain: 0, waterUsedL: 0 };
     this._continuousMoistureAcc = Math.max(0, this._continuousMoistureAcc - desiredMoisture);
     this._continuousWaterAcc = Math.max(0, this._continuousWaterAcc - desiredWaterL);
     this._continuousHealthAcc = Math.max(0, this._continuousHealthAcc - healthStep);
@@ -574,16 +579,9 @@ export class FarmSimulation {
     this.waterReserve -= waterCostL;
     this.waterConsumed += waterCostL;
 
-    this._continuousCostWaterAcc += waterCostL;
-    let cashCost = 0;
-    while (this._continuousCostWaterAcc >= stepCfg.waterPerIrrigation) {
-      this._continuousCostWaterAcc -= stepCfg.waterPerIrrigation;
-      if (this.budget >= stepCfg.irrigationCost) {
-        this.budget -= stepCfg.irrigationCost;
-        this.economy.irrigationExpenses += stepCfg.irrigationCost;
-        cashCost += stepCfg.irrigationCost;
-      }
-    }
+    this._continuousCostWaterAcc = pendingCash - cashCost;
+    this.budget -= cashCost;
+    this.economy.irrigationExpenses += cashCost;
 
     const perPlotWater = waterCostL > 0 ? Math.max(1, Math.round(waterCostL / needingWater.length)) : 0;
     for (const p of needingWater) {
@@ -890,10 +888,8 @@ export class FarmSimulation {
       if (needing.length > 0) {
         const iotCfg = this._getPlotModeConfig(needing[0]);
         const waterNeeded = this.rowMode ? needing.reduce((sum, row) => sum + this._getPlotModeConfig(row).waterPerIrrigation, 0) : iotCfg.waterPerIrrigation;
-        if (this.waterReserve >= waterNeeded) {
-          const opCost = this.budget >= iotCfg.irrigationCost
-            ? iotCfg.irrigationCost
-            : 0;
+        const opCost = this.rowMode ? needing.reduce((sum, row) => sum + this._getPlotModeConfig(row).irrigationCost, 0) : iotCfg.irrigationCost;
+        if (this.waterReserve >= waterNeeded && this.budget >= opCost) {
           this.waterReserve -= waterNeeded;
           this.waterConsumed += waterNeeded;
           this.budget -= opCost;
@@ -919,7 +915,7 @@ export class FarmSimulation {
           this.lastAutoAction = `Riego automático IoT activado en ${names} (-${waterNeeded} L)`;
           this._recordEvent(`Día ${this.day}: ${this.lastAutoAction}`);
         } else {
-          this.lastAutoAction = 'Alerta IoT: humedad baja pero reserva de agua insuficiente';
+          this.lastAutoAction = this.waterReserve < waterNeeded ? 'Alerta IoT: humedad baja pero reserva de agua insuficiente' : 'Alerta IoT: presupuesto insuficiente para operar el riego';
           this._recordEvent(`Día ${this.day}: ${this.lastAutoAction}`);
         }
       }
@@ -1341,6 +1337,7 @@ export class FarmSimulation {
 
   buyFertilizer(kind = 'compost') {
     const prices = { compost: 2500, nutrients: 4500 };
+    if (!Object.hasOwn(prices, kind)) return { success: false, message: 'Tipo de abono no reconocido.' };
     const cost = prices[kind];
     if (!cost || this.budget < cost) return { success: false, message: 'No alcanza el presupuesto para esa dosis.' };
     this.budget -= cost;
@@ -1355,7 +1352,8 @@ export class FarmSimulation {
    * @param {number} [qty=1] Cantidad de paquetes a comprar
    */
   buySeeds(seedId, qty = 1) {
-    const amount = Math.max(1, Math.round(Number(qty) || 1));
+    const amount = Number(qty);
+    if (!Number.isSafeInteger(amount) || amount < 1) return { success: false, message: 'La cantidad debe ser un número entero positivo.' };
     const seed = Object.values(SEED_VARIETIES).find(v => v.id === seedId);
     if (!seed) {
       return { success: false, message: 'Variedad de semilla no reconocida.' };
@@ -1423,7 +1421,8 @@ export class FarmSimulation {
       this.economy.irrigationExpenses +
       this.economy.compostExpenses +
       this.economy.waterExpenses +
-      (this.economy.pestExpenses || 0)
+      (this.economy.pestExpenses || 0) +
+      (this.economy.maintenanceExpenses || 0)
     );
   }
 

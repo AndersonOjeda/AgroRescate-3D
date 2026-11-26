@@ -177,8 +177,15 @@ export class GameModalsController {
     document.getElementById('btn-store-done')?.addEventListener('click', () => this.closeWarehouseStore());
     for (const [id, kind] of [['btn-buy-compost', 'compost'], ['btn-buy-nutrients', 'nutrients']]) {
       document.getElementById(id)?.addEventListener('click', async () => {
-        const result = await this.farmAdapter.buyFertilizer(kind);
-        this.hud?.showToast(result.message, result.success ? 'success' : 'warning');
+        const button = document.getElementById(id);
+        if (button.disabled) return;
+        button.disabled = true;
+        try {
+          const result = await this.farmAdapter.buyFertilizer(kind);
+          this.hud?.showToast(result.message, result.success ? 'success' : 'warning');
+        } finally {
+          await this.openWarehouseStore();
+        }
       });
     }
 
@@ -474,6 +481,10 @@ export class GameModalsController {
     if (!this.warehouseModal) return;
     this.player?.unlock();
     const state = await this.farmAdapter.getState();
+    for (const [id, price] of [['btn-buy-compost', 2500], ['btn-buy-nutrients', 4500]]) {
+      const button = document.getElementById(id);
+      if (button) { button.disabled = state.budget < price; button.title = state.budget < price ? 'Presupuesto insuficiente' : `Descuenta $${price.toLocaleString('es-CO')} COP del presupuesto`; }
+    }
 
     const seedsListEl = document.getElementById('store-seeds-list');
     if (seedsListEl) {
