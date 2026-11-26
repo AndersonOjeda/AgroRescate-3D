@@ -1,5 +1,5 @@
 import { buildRunResult } from '../gameplay/resultsStore.js';
-import { formatCOP } from '../simulation/constants.js';
+import { formatCOP, SEED_VARIETIES } from '../simulation/constants.js';
 import { withRestTransition } from './restTransition.js';
 import { outsideInteraction } from '../gameplay/farmNeeds.js';
 
@@ -494,18 +494,18 @@ export class GameModalsController {
       const budget = state.budget || 0;
 
       // Precios de las semillas
-      const nativeCost = 10000;
-      const commercialCost = 38000;
+      const nativeCost = SEED_VARIETIES.NATIVE_COMMUNITY.cost;
+      const commercialCost = SEED_VARIETIES.COMMERCIAL_CERTIFIED.cost;
 
       seedsListEl.innerHTML = `
         <div class="store-seed-card ${state.selectedSeedId === 'native_community' ? 'selected' : ''}" data-seed="native_community">
           <div class="store-seed-header">
             <strong>🌱 Semilla Criolla Campesina</strong>
-            <span class="store-price">$${nativeCost.toLocaleString('es-CO')} COP / paquete</span>
+            <span class="store-price">$${nativeCost.toLocaleString('es-CO')} COP / dosis ? Alcanza para 1 surco</span>
           </div>
           <p class="store-desc">Comprada a campesinos vecinos. Gran resistencia genética a sequía y plagas locales.</p>
           <div class="store-inventory-row">
-            <span class="store-inv-label">📦 En inventario: <strong>${nativeQty}</strong> paquete(s)</span>
+            <span class="store-inv-label">📦 En inventario: <strong>${nativeQty}</strong> dosis</span>
             ${state.selectedSeedId === 'native_community' ? '<span class="store-selected-badge">✓ Activa</span>' : ''}
           </div>
           <div class="store-buy-row">
@@ -521,11 +521,11 @@ export class GameModalsController {
         <div class="store-seed-card ${state.selectedSeedId === 'commercial_certified' ? 'selected' : ''}" data-seed="commercial_certified">
           <div class="store-seed-header">
             <strong>🏷️ Semilla Comercial Certificada</strong>
-            <span class="store-price">$${commercialCost.toLocaleString('es-CO')} COP / paquete</span>
+            <span class="store-price">$${commercialCost.toLocaleString('es-CO')} COP / dosis ? Alcanza para 1 surco</span>
           </div>
           <p class="store-desc">Distribuidora agropecuaria. Madura más rápido pero exige abundantes riegos y agroquímicos.</p>
           <div class="store-inventory-row">
-            <span class="store-inv-label">📦 En inventario: <strong>${commercialQty}</strong> paquete(s)</span>
+            <span class="store-inv-label">📦 En inventario: <strong>${commercialQty}</strong> dosis</span>
             ${state.selectedSeedId === 'commercial_certified' ? '<span class="store-selected-badge">✓ Activa</span>' : ''}
           </div>
           <div class="store-buy-row">
@@ -554,7 +554,7 @@ export class GameModalsController {
             </button>
           </div>
         </div>
-        <p class="store-tip" style="grid-column:1/-1">💡 <strong>Recuerda:</strong> Debes comprar semillas aquí antes de poder sembrar. Cada paquete siembra un surco.</p>
+        <p class="store-tip" style="grid-column:1/-1">💡 <strong>Recuerda:</strong> Debes comprar semillas aquí antes de poder sembrar. Cada dosis siembra un surco.</p>
       `;
 
       // Botones de compra de semillas

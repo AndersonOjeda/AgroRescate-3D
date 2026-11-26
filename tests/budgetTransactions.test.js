@@ -4,6 +4,14 @@ import { SEED_VARIETIES } from '../src/simulation/constants.js';
 import { updatePestPanel } from '../src/ui/pestPanel.js';
 
 describe('Presupuesto y operaciones pagadas', () => {
+  it('cobra el precio de cinco dosis para llenar un lote', () => {
+    for (const [id, total] of [['native_community', 10000], ['commercial_certified', 38000]]) {
+      const s = new FarmSimulation('precision');
+      const initial = s.budget;
+      expect(s.buySeeds(id, 5).success).toBe(true);
+      expect(initial - s.budget).toBe(total);
+    }
+  });
   it('actualiza el HUD cuando solo cambia el presupuesto', () => {
     const budget = { textContent: '' };
     const list = { replaceChildren() {} };
